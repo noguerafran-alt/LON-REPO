@@ -782,6 +782,7 @@
   <header>
     <a class="volver-catalogo-header" href="/" title="Volver al catálogo" aria-label="Volver al catálogo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a>
     <span id="etiquetaUsuarioLogueado" style="font-size:12.5px; color:var(--ink-muted); font-family:'IBM Plex Mono', monospace;"></span>
+    <button class="admin-link-header" id="btnVerSitio" type="button" title="Abrir el sitio completo (landing, tienda y carta) que hoy tapa el cartel Próximamente">Ver sitio</button>
     <button class="admin-link-header" id="btnCerrarSesion">Cerrar sesión</button>
   </header>
 
@@ -1635,8 +1636,26 @@
   }
   inicializarGoogleLogin();
 
+  // Deja la cookie httpOnly de vista previa (POST /admin/vista-previa) y abre el sitio real.
+  document.getElementById('btnVerSitio').addEventListener('click', async () => {
+    const ventana = window.open('', '_blank');
+    try {
+      const res = await fetch('/admin/vista-previa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: adminToken }),
+      });
+      if (!res.ok) throw new Error('vista previa');
+      if (ventana) ventana.location.href = '/'; else window.location.href = '/';
+    } catch (e) {
+      if (ventana) ventana.close();
+      alert('No se pudo abrir el sitio. Probá cerrar sesión y volver a entrar.');
+    }
+  });
+
   document.getElementById('btnCerrarSesion').addEventListener('click', () => {
     borrarSesion();
+    fetch('/admin/vista-previa/salir', { method: 'POST' }).catch(() => {});
     window.location.href = '/';
   });
 

@@ -1107,3 +1107,18 @@ con `--header-text`.
   `redirect_uri`. `/admin`, `/admin.html`, `/config-publico` (entrega `googleClientId`) y `/admin-login-google` no están en
   `RUTAS_PROXIMAMENTE`, así que el cartel no los tapa; no hizo falta cambiar `server.js`.
 - Nada más cambió.
+
+## Vista previa del sitio real desde el admin (2026-12-14)
+
+- Pedido de Francisco: «desde admin quiero que se pueda entrar a la pagina antigua (la que verian los supuestos clientes)».
+- En `/admin`, ya logueado, el header suma el botón **«Ver sitio»** (mismo estilo `admin-link-header` que «Cerrar sesión»).
+  Hace `POST /admin/vista-previa` con el token de sesión admin y abre `/` en una pestaña nueva.
+- La sesión admin vive en `localStorage` y viaja en body/query, no en cookie: una navegación normal no la manda.
+  Por eso `POST /admin/vista-previa` (exige sesión admin válida con `requiereSesion`) deja la cookie `lon_admin_vista`
+  **httpOnly, Secure, SameSite=Lax, Path=/** con ese mismo token firmado (SESSION_SECRET) y su mismo vencimiento.
+  No hay credenciales nuevas.
+- El middleware del cartel deja pasar las rutas tapadas si esa cookie tiene una sesión admin válida
+  (`verificarSesionAdmin`). Así landing, tienda, carta, cafetería y los productos (`?producto=`) se navegan normal.
+  Sin cookie, vencida o con token de cliente: se ve el cartel, igual que antes. Las respuestas del cartel llevan `Vary: Cookie`.
+- «Cerrar sesión» borra también la cookie (`POST /admin/vista-previa/salir`).
+- El público sigue viendo «Próximamente».
