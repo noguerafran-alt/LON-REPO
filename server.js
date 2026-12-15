@@ -142,7 +142,12 @@ if (config.PROXIMAMENTE) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     const ruta = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
     if (!RUTAS_PROXIMAMENTE.has(ruta)) return next();
+    // Vista previa del admin: con la cookie firmada que deja «Ver sitio» en /admin
+    // (ver POST /admin/vista-previa) se saltea el cartel y se ve el sitio real.
+    if (adminEnVistaPrevia(req)) return next();
     // no-store: al apagar el flag nadie tiene que quedarse con el cartel cacheado.
+    // Vary: la misma URL cambia según la cookie de vista previa.
+    res.set('Vary', 'Cookie');
     res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, 'public', 'proximamente.html'));
   });
@@ -421,6 +426,52 @@ function requiereSesion(req, res) {
   }
   return sesion;
 }
+
+/* Vista previa del sitio real para el admin mientras está el cartel «Próximamente».
+   La sesión de admin vive en localStorage y viaja en el body/query, así que una
+   navegación normal del navegador no la manda. Por eso «Ver sitio» en /admin hace
+   POST /admin/vista-previa con el token, y el servidor deja una cookie httpOnly con
+   ESE mismo token de sesión admin (firmado con SESSION_SECRET, mismo vencimiento).
+   El middleware del cartel la valida con verificarSesionAdmin. Sin cookie válida,
+   cookie vencida o token de cliente: el cartel, como siempre. */
+const COOKIE_VISTA_PREVIA = 'lon_admin_vista';
+
+function leerCookie(req, nombre) {
+  const cabecera = req.headers.cookie;
+  if (!cabecera) return null;
+  for (const parte of cabecera.split(';')) {
+    const i = parte.indexOf('=');
+    if (i === -1) continue;
+    if (parte.slice(0, i).trim() === nombre) {
+      try { return decodeURIComponent(parte.slice(i + 1).trim()); } catch (err) { return null; }
+    }
+  }
+  return null;
+}
+
+function adminEnVistaPrevia(req) {
+  return !!verificarSesionAdmin(leerCookie(req, COOKIE_VISTA_PREVIA));
+}
+
+app.post('/admin/vista-previa', (req, res) => {
+  const sesion = requiereSesion(req, res);
+  if (!sesion) return;
+  res.cookie(COOKIE_VISTA_PREVIA, tokenDeLaRequest(req), {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: Math.max(0, sesion.exp - Date.now()),
+  });
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, url: '/' });
+});
+
+app.post('/admin/vista-previa/salir', (req, res) => {
+  res.clearCookie(COOKIE_VISTA_PREVIA, { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true });
+});
 
 /** Exige una sesión de nivel 2 (acceso total). Nivel 1 recibe 403 con un
     mensaje claro de por qué no puede. */
