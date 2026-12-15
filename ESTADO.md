@@ -1098,3 +1098,12 @@ con `--header-text`.
   «Beccar, San Isidro (Buenos Aires)» debajo de la dirección. Sin `geo`, `openingHours` ni teléfono: no están en el repo.
 - `robots.txt` apunta a `https://lonphilosophy.com.ar/sitemap.xml`. Con `PROXIMAMENTE` prendido el sitemap lista solo
   `/` y los legales (opción `proximamente` de `montarRutasSeo`). `public/llms.txt` es estático y no lo tapa el cartel.
+
+## Acceso Admin en el cartel «Próximamente» (2026-12-14)
+
+- `public/proximamente.html` suma, debajo de los links, un link discreto «Admin» (`href="/admin"`) con el estilo del
+  cartel (Archivo, mayúsculas, tracking). Lleva a `/admin`, el panel de siempre con el botón «Iniciar sesión con Google».
+- El login es Google Identity Services (botón en `/admin` + `POST /admin-login-google`), no un redirect OAuth: no hay
+  `redirect_uri`. `/admin`, `/admin.html`, `/config-publico` (entrega `googleClientId`) y `/admin-login-google` no están en
+  `RUTAS_PROXIMAMENTE`, así que el cartel no los tapa; no hizo falta cambiar `server.js`.
+- Nada más cambió.
